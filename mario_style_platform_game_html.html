@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Mario Game</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      overflow: hidden;
+      background: linear-gradient(#5ecbff, #d8f4ff);
+      font-family: Arial, sans-serif;
+    }
+
+    canvas {
+      display: block;
+      margin: 0 auto;
+      background: linear-gradient(#7bd3ff, #e6f7ff);
+      border-bottom: 8px solid #3fa34d;
+    }
+
+    .info {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.9);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-weight: bold;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="info">
+    Sterowanie: ⬅ ➡ ruch | SPACJA skok
+  </div>
+
+  <canvas id="game" width="1000" height="500"></canvas>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const gravity = 0.6;
+
+    const player = {
+      x: 100,
+      y: 100,
+      width: 40,
+      height: 50,
+      velX: 0,
+      velY: 0,
+      speed: 5,
+      jumpPower: 13,
+      grounded: false,
+      color: '#e63946'
+    };
+
+    const keys = {};
+
+    const platforms = [
+      { x: 0, y: 450, width: 1000, height: 50 },
+      { x: 220, y: 360, width: 150, height: 20 },
+      { x: 450, y: 290, width: 150, height: 20 },
+      { x: 700, y: 220, width: 180, height: 20 }
+    ];
+
+    const coins = [
+      { x: 270, y: 320, collected: false },
+      { x: 500, y: 250, collected: false },
+      { x: 760, y: 180, collected: false }
+    ];
+
+    let score = 0;
+
+    function drawPlayer() {
+      ctx.fillStyle = player.color;
+      ctx.fillRect(player.x, player.y, player.width, player.height);
+
+      // czapka
+      ctx.fillStyle = '#b00020';
+      ctx.fillRect(player.x - 3, player.y - 8, player.width + 6, 10);
+
+      // oczy
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(player.x + 8, player.y + 15, 6, 6);
+      ctx.fillRect(player.x + 24, player.y + 15, 6, 6);
+    }
+
+    function drawPlatforms() {
+      ctx.fillStyle = '#7a5230';
+      platforms.forEach(platform => {
+        ctx.fillRect(platform.x, platform.y, platform.width, platform.height);
+      });
+    }
+
+    function drawCoins() {
+      coins.forEach(coin => {
+        if (!coin.collected) {
+          ctx.beginPath();
+          ctx.arc(coin.x, coin.y, 10, 0, Math.PI * 2);
+          ctx.fillStyle = 'gold';
+          ctx.fill();
+          ctx.closePath();
+        }
+      });
+    }
+
+    function drawScore() {
+      ctx.fillStyle = '#000';
+      ctx.font = '24px Arial';
+      ctx.fillText('Monety: ' + score, 20, 40);
+    }
+
+    function collision(a, b) {
+      return (
+        a.x < b.x + b.width &&
+        a.x + a.width > b.x &&
+        a.y < b.y + b.height &&
+        a.y + a.height > b.y
+      );
+    }
+
+    function update() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // ruch
+      if (keys['ArrowRight']) {
+        player.velX = player.speed;
+      } else if (keys['ArrowLeft']) {
+        player.velX = -player.speed;
+      } else {
+        player.velX *= 0.8;
+      }
+
+      player.velY += gravity;
+
+      player.x += player.velX;
+      player.y += player.velY;
+
+      player.grounded = false;
+
+      platforms.forEach(platform => {
+        if (collision(player, platform)) {
+          if (player.velY >= 0 && player.y + player.height - player.velY <= platform.y) {
+            player.y = platform.y - player.height;
+            player.velY = 0;
+            player.grounded = true;
+          }
+        }
+      });
+
+      // zbieranie monet
+      coins.forEach(coin => {
+        if (!coin.collected) {
+          const dx = player.x + player.width / 2 - coin.x;
+          const dy = player.y + player.height / 2 - coin.y;
+          const distance = Math.sqrt(dx * dx + dy * dy);
+
+          if (distance < 30) {
+            coin.collected = true;
+            score++;
+          }
+        }
+      });
+
+      // granice mapy
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.width > canvas.width) {
+        player.x = canvas.width - player.width;
+      }
+
+      // reset po spadnięciu
+      if (player.y > canvas.height) {
+        player.x = 100;
+        player.y = 100;
+        player.velY = 0;
+      }
+
+      drawPlatforms();
+      drawCoins();
+      drawPlayer();
+      drawScore();
+
+      if (score === coins.length) {
+        ctx.fillStyle = '#000';
+        ctx.font = '48px Arial';
+        ctx.fillText('WYGRAŁEŚ!', 360, 120);
+      }
+
+      requestAnimationFrame(update);
+    }
+
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+
+      if (e.code === 'Space' && player.grounded) {
+        player.velY = -player.jumpPower;
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      keys[e.code] = false;
+    });
+
+    update();
+  </script>
+</body>
+</html>
